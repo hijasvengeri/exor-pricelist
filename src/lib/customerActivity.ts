@@ -8,7 +8,8 @@ export type CustomerActivityType =
     | "PRODUCT_VIEW"
     | "PRICE_VIEW"
     | "REGISTRATION"
-    | "PASSWORD_RESET";
+    | "PASSWORD_RESET"
+    | "DISCLAIMER_ACCEPTED";
 
 interface LogCustomerActivityOptions {
     actionType: CustomerActivityType;

@@ -2,15 +2,21 @@
 
 import { useEffect, useState, useCallback, useMemo, useRef, } from "react";
 import { supabase } from "../lib/supabaseClient";
+import { resolveAccess } from "../lib/customerAccess";
+import {
+  clearDisclaimerAcceptance,
+  hasAcceptedDisclaimer,
+} from "../lib/disclaimer";
 import {
   Table,
   Image,
   Input,
   message,
   Pagination,
-  Flex,
-  Typography,
+  Button,
+  ConfigProvider,
 } from "antd";
+import { LogoutOutlined, SearchOutlined } from "@ant-design/icons";
 import styles from "./pricelist.module.css";
 import { useRouter } from "next/navigation";
 import { logCustomerActivity } from "../lib/customerActivity";
@@ -21,7 +27,6 @@ import { logCustomerActivity } from "../lib/customerActivity";
 
 const PAGE_SIZE_HINT = 15;
 
-const { Title } = Typography;
 
 // ===============================================
 // HELPER FUNCTIONS
@@ -40,6 +45,10 @@ const formatPrice = (price: any) => {
 
   return `${numericPrice}`;
 };
+
+const renderPrice = (price: any) => (
+  <span className={styles.price}>{formatPrice(price)}</span>
+);
 
 /**
  * Formats GST.
@@ -163,7 +172,9 @@ const columns = [
     }),
 
     render: (text: any, record: any) =>
-      record.rowSpan > 0 ? text : null,
+      record.rowSpan > 0 ? (
+        <span className={styles.itemName}>{text}</span>
+      ) : null,
 
     width: 120,
     fixed: "left" as const,
@@ -177,7 +188,8 @@ const columns = [
     width: 80,
     fixed: "left" as const,
 
-    render: (text: any) => text || "-",
+    render: (text: any) =>
+      text ? <span className={styles.brandPill}>{text}</span> : "-",
   },
 
   {
@@ -185,7 +197,11 @@ const columns = [
     dataIndex: "single",
     key: "single",
     align: "center" as const,
-    render: formatPrice,
+    render: (v: any) => (
+      <span className={`${styles.price} ${styles.priceMain}`}>
+        {formatPrice(v)}
+      </span>
+    ),
     width: 70,
   },
 
@@ -194,7 +210,7 @@ const columns = [
     dataIndex: "qty_5_plus",
     key: "qty_5_plus",
     align: "center" as const,
-    render: formatPrice,
+    render: renderPrice,
     width: 60,
   },
 
@@ -203,7 +219,7 @@ const columns = [
     dataIndex: "qty_10_plus",
     key: "qty_10_plus",
     align: "center" as const,
-    render: formatPrice,
+    render: renderPrice,
     width: 60,
   },
 
@@ -212,7 +228,7 @@ const columns = [
     dataIndex: "qty_20_plus",
     key: "qty_20_plus",
     align: "center" as const,
-    render: formatPrice,
+    render: renderPrice,
     width: 60,
   },
 
@@ -221,7 +237,7 @@ const columns = [
     dataIndex: "qty_50_plus",
     key: "qty_50_plus",
     align: "center" as const,
-    render: formatPrice,
+    render: renderPrice,
     width: 60,
   },
 
@@ -230,7 +246,7 @@ const columns = [
     dataIndex: "qty_100_plus",
     key: "qty_100_plus",
     align: "center" as const,
-    render: formatPrice,
+    render: renderPrice,
     width: 60,
   },
 
@@ -240,7 +256,9 @@ const columns = [
     key: "gst",
     width: 70,
     align: "center" as const,
-    render: formatGST,
+    render: (gst: any) => (
+      <span className={styles.gstPill}>{formatGST(gst)}</span>
+    ),
   },
 
   {
@@ -248,7 +266,7 @@ const columns = [
     dataIndex: "mrp",
     key: "mrp",
     align: "center" as const,
-    render: formatPrice,
+    render: renderPrice,
     width: 70,
   },
 
@@ -572,24 +590,30 @@ export default function Home() {
         return;
       }
 
+      // Only approved (invited) customers may view the price list
+      const access = await resolveAccess(session);
+
       if (!mounted) return;
 
+      if (access.kind === "admin") {
+        router.replace("/admin");
+        return;
+      }
+
+      if (access.kind === "denied") {
+        await supabase.auth.signOut();
+        router.replace("/login");
+        return;
+      }
+
+      // Customer must accept the disclaimer before viewing prices
+      if (!hasAcceptedDisclaimer(session.user.id)) {
+        router.replace("/disclaimer");
+        return;
+      }
+
       setLoggedInUser(session.user);
-
-      // Fetch the customer's profile
-      const { data: profile, error } = await supabase
-        .from("customer_profiles")
-        .select("company_name, mobile_number")
-        .eq("user_id", session.user.id)
-        .single();
-
-      if (error) {
-        console.error("Customer profile error:", error);
-      }
-
-      if (profile) {
-        setCompanyName(profile.company_name || "");
-      }
+      setCompanyName(access.customer.company_name || "");
 
       setCheckingAuth(false);
     };
@@ -645,6 +669,7 @@ const handleLogout = async () => {
         return;
       }
 
+      clearDisclaimerAcceptance();
       router.replace("/login");
     } catch (error) {
       console.error("Logout error:", error);
@@ -757,6 +782,14 @@ const handleLogout = async () => {
   // RANGE INFORMATION
   // ===============================================
 
+  // While searching, show every matching row on one page.
+  // With an empty search box, fall back to normal pagination.
+  const isSearching = searchTerm.trim() !== "";
+
+  const tableData = isSearching
+    ? filteredAndGroupedData
+    : paginatedData;
+
   const totalFilteredRows =
     filteredAndGroupedData.length;
 
@@ -785,216 +818,160 @@ const handleLogout = async () => {
   // BEFORE RENDER
   // ===============================================
 
+  const companyInitials =
+    (companyName || "EX")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join("")
+      .toUpperCase() || "EX";
+
+  const themeConfig = {
+    token: {
+      colorPrimary: "#2563eb",
+      borderRadius: 10,
+      fontFamily:
+        'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    },
+    components: {
+      Table: {
+        headerBg: "#f1f5f9",
+        headerColor: "#475569",
+        headerSplitColor: "transparent",
+        borderColor: "#e8edf3",
+        rowHoverBg: "#f5f9ff",
+      },
+    },
+  };
 
   if (checkingAuth) {
     return (
-      <div
-        style={{
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: "16px",
-        }}
-      >
-        Checking login...
+      <div className={styles.loadingScreen}>
+        <span className={styles.loadingSpinner} />
+        Loading price list...
       </div>
     );
   }
-
-
-
-
-
-
 
   // ===============================================
   // RENDER
   // ===============================================
 
   return (
-    // <div style={{ padding: 20 }}>
-    <div className={styles.pageContainer}>
-      {/* =================================================
-          ROW 1:
-          HEADING
-          ================================================= */}
+    <ConfigProvider theme={themeConfig}>
+      <div className={styles.page}>
+        {/* ================= TOP BAR ================= */}
+        <header className={styles.topBar}>
+          <div className={styles.topBarInner}>
+            <div className={styles.brand}>
+              <div className={styles.brandMark}>EX</div>
+              <div>
+                <div className={styles.brandName}>EXOR Medical Systems</div>
+                <div className={styles.brandSub}>Customer Price List</div>
+              </div>
+            </div>
 
-      {/* <Flex
-        justify="space-between"
-        align="center"
-        style={{
-          marginBottom: 20,
-        }}
-      > */}
+            <div className={styles.userArea}>
+              {companyName && (
+                <div className={styles.userChip}>
+                  <span className={styles.avatar}>{companyInitials}</span>
+                  <span className={styles.userText}>
+                    <span className={styles.userLabel}>Welcome</span>
+                    <span className={styles.userName}>{companyName}</span>
+                  </span>
+                </div>
+              )}
 
+              <Button
+                icon={<LogoutOutlined />}
+                onClick={handleLogout}
+                loading={loggingOut}
+                className={styles.logoutButton}
+              >
+                <span className={styles.logoutText}>Logout</span>
+              </Button>
+            </div>
+          </div>
+        </header>
 
-      <Flex
-  justify="space-between"
-  align="center"
-  wrap="wrap"
-  gap="middle"
-  style={{
-    marginBottom: 20,
-  }}
->
-        <Title
-          level={2}
-          style={{
-            margin: 0,
-          }}
-        >
-          EXOR Product Price List
-        </Title>
+        <main className={styles.main}>
+          {/* ================= HERO / TOOLBAR ================= */}
+          <section className={styles.hero}>
+            <div className={styles.heroText}>
+              <h1 className={styles.heroTitle}>Product Price List</h1>
+              <p className={styles.heroSub}>
+                <span className={styles.liveDot} />
+                Live prices · {allProducts.length} products
+              </p>
+            </div>
 
-        <Flex
-  align="center"
-  gap="middle"
-  wrap="wrap"
->
-          {companyName && (
-            <Typography.Text strong>
-              Welcome, {companyName}
-            </Typography.Text>
-          )}
+            <Input.Search
+              className={styles.search}
+              size="large"
+              placeholder="Search by item or brand"
+              allowClear
+              enterButton={<SearchOutlined />}
+              onSearch={handleSearch}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
+            />
+          </section>
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={loggingOut}
-            style={{
-              border: "1px solid #d9d9d9",
-              borderRadius: "6px",
-              background: "#fff",
-              padding: "8px 16px",
-              cursor: loggingOut ? "not-allowed" : "pointer",
-              fontSize: "14px",
-            }}
-          >
-            {loggingOut ? "Logging out..." : "Logout"}
-          </button>
-        </Flex>
-      </Flex>
+          {/* ================= TABLE CARD ================= */}
+          <section className={styles.tableCard}>
+            <div className={styles.tableWrapper}>
+              <Table
+                className={styles.responsivePriceTable}
+                columns={columns}
+                dataSource={tableData}
+                loading={loading}
+                rowKey="id"
+                pagination={false}
+                bordered
+                scroll={{
+                  x: "max-content",
+                }}
+                size="small"
+                locale={{
+                  emptyText: isSearching
+                    ? `No products found for "${searchTerm.trim()}"`
+                    : "No products available",
+                }}
+              />
+            </div>
 
-      {/* =================================================
-          ROW 2:
-          SEARCH
-          ================================================= */}
+            {/* ================= FOOTER / PAGINATION ================= */}
+            {totalFilteredRows > 0 && (
+              <div className={styles.tableFooter}>
+                <span className={styles.rangeText}>
+                  {isSearching
+                    ? `Showing all ${totalFilteredRows} matching items`
+                    : `Showing ${startRange}–${endRange} of ${totalFilteredRows} items`}
+                </span>
 
-     <Flex
-  justify="flex-end"
-  align="center"
-  wrap="wrap"
-  gap="middle"
-  style={{
-    width: "100%",
-  }}
->
-  <Input.Search
-    placeholder="Search by Item or Brand"
-    allowClear
-    onSearch={handleSearch}
-    onChange={(e) => {
-      setSearchTerm(e.target.value);
-      setCurrentPage(1);
-    }}
-    style={{
-      width: "100%",
-      maxWidth: 350,
-    }}
-  />
-</Flex>
+                {!isSearching && (
+                  <Pagination
+                    current={currentPage}
+                    total={pageCount}
+                    pageSize={1}
+                    onChange={handlePageChange}
+                    showSizeChanger={false}
+                    size="small"
+                  />
+                )}
+              </div>
+            )}
+          </section>
 
-      {/* =================================================
-          PRODUCT TABLE
-          ================================================= */}
-
-      <div
-        style={{
-          marginTop: 20,
-        }}
-      >
-        {/* <Table
-          className={
-            styles.responsivePriceTable
-          }
-          columns={columns}
-          dataSource={paginatedData}
-          loading={loading}
-          rowKey="id"
-          pagination={false}
-          scroll={{
-            x: "max-content",
-          }}
-        /> */}
-
-
-<div className={styles.tableWrapper}>
-  <Table
-    className={styles.responsivePriceTable}
-    columns={columns}
-    dataSource={paginatedData}
-    loading={loading}
-    rowKey="id"
-    pagination={false}
-    scroll={{
-      x: "max-content",
-    }}
-    size="small"
-  />
-</div>
-
-
-
-
-        {/* <Table 
-  className={styles.responsivePriceTable} 
-  columns={columns} 
-  dataSource={paginatedData} 
-  loading={loading} 
-  rowKey="id" 
-  pagination={false} 
-  scroll={{ 
-    x: "max-content", 
-  }}
-  onRow={(record) => ({
-    onClick: async () => {
-      await logCustomerActivity({
-        actionType: "PRODUCT_VIEW",
-        details: {
-          product_id: record.id,
-          sl_no: record.sl_no,
-          item: record.items,
-          brand: record.brand,
-        },
-      });
-    },
-    style: {
-      cursor: "pointer",
-    },
-  })}
-/> */}
+          <footer className={styles.pageFooter}>
+            © {new Date().getFullYear()} EXOR Medical Systems · Confidential
+            price list for authorised customers only
+          </footer>
+        </main>
       </div>
-
-      {/* =================================================
-          PAGINATION
-          ================================================= */}
-
-      {totalFilteredRows > 0 && (
-        <Pagination
-          current={currentPage}
-          total={pageCount}
-          pageSize={1}
-          onChange={handlePageChange}
-          showTotal={() =>
-            `${startRange}-${endRange} of ${totalFilteredRows} items (Group Aware)`
-          }
-          style={{
-            marginTop: 20,
-            textAlign: "right",
-          }}
-        />
-      )}
-    </div>
+    </ConfigProvider>
   );
 }

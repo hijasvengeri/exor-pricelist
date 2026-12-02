@@ -5,14 +5,18 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { supabase } from "../../lib/supabaseClient";
 import { logCustomerActivity } from "../../lib/customerActivity";
+import { loginIdToEmail } from "../../lib/customerUsername";
+import { resolveAccess } from "../../lib/customerAccess";
+
+const INACTIVE_MESSAGE =
+    "Your account is not active. Please contact EXOR Medical Systems.";
 
 export default function LoginPage() {
     const router = useRouter();
 
-    const [email, setEmail] = useState("");
+    const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
 
     const [loading, setLoading] = useState(false);
@@ -27,8 +31,20 @@ export default function LoginPage() {
             } = await supabase.auth.getSession();
 
             if (session) {
-                router.replace("/");
-                return;
+                const access = await resolveAccess(session);
+
+                if (access.kind === "customer") {
+                    router.replace("/");
+                    return;
+                }
+
+                if (access.kind === "admin") {
+                    router.replace("/admin");
+                    return;
+                }
+
+                await supabase.auth.signOut();
+                setErrorMessage(INACTIVE_MESSAGE);
             }
 
             setCheckingSession(false);
@@ -42,12 +58,12 @@ export default function LoginPage() {
 
         setErrorMessage("");
 
-        const cleanEmail = email.trim().toLowerCase();
-
-        if (!cleanEmail) {
-            setErrorMessage("Please enter your email address.");
+        if (!username.trim()) {
+            setErrorMessage("Please enter your username.");
             return;
         }
+
+        const cleanEmail = loginIdToEmail(username);
 
         if (!password) {
             setErrorMessage("Please enter your password.");
@@ -67,14 +83,10 @@ export default function LoginPage() {
             if (error) {
                 console.error("Login error:", error);
 
-                if (
-                    error.message.toLowerCase().includes("email not confirmed")
-                ) {
-                    setErrorMessage(
-                        "Please confirm your email address before logging in."
-                    );
+                if (error.message.toLowerCase().includes("banned")) {
+                    setErrorMessage(INACTIVE_MESSAGE);
                 } else {
-                    setErrorMessage("Invalid email address or password.");
+                    setErrorMessage("Invalid username or password.");
                 }
 
                 return;
@@ -87,12 +99,24 @@ export default function LoginPage() {
                 return;
             }
 
+            const access = await resolveAccess(data.session);
+
+            if (access.kind === "admin") {
+                router.replace("/admin");
+                return;
+            }
+
+            if (access.kind === "denied") {
+                await supabase.auth.signOut();
+                setErrorMessage(INACTIVE_MESSAGE);
+                return;
+            }
 
             await logCustomerActivity({
                 actionType: "LOGIN",
-                customerEmail: data.user.email ?? cleanEmail,
                 details: {
                     method: "password",
+                    username: access.customer.username,
                 },
             });
 
@@ -366,9 +390,6 @@ export default function LoginPage() {
         }
 
         .forgot-row {
-          display: flex;
-          justify-content: flex-end;
-          margin-top: -4px;
           margin-bottom: 21px;
         }
 
@@ -542,13 +563,13 @@ export default function LoginPage() {
 
                     <form onSubmit={handleLogin}>
 
-                        {/* Email */}
+                        {/* Username */}
                         <div className="field">
                             <label
-                                htmlFor="email"
+                                htmlFor="username"
                                 className="label"
                             >
-                                Email Address
+                                Username
                             </label>
 
                             <div className="input-wrapper">
@@ -562,26 +583,22 @@ export default function LoginPage() {
                                     strokeLinecap="round"
                                     strokeLinejoin="round"
                                 >
-                                    <rect
-                                        x="3"
-                                        y="5"
-                                        width="18"
-                                        height="14"
-                                        rx="2"
-                                    />
-                                    <path d="m3 7 9 6 9-6" />
+                                    <circle cx="12" cy="8" r="3.5" />
+                                    <path d="M5 21c.8-4 3.2-6 7-6s6.2 2 7 6" />
                                 </svg>
 
                                 <input
-                                    id="email"
-                                    type="email"
-                                    value={email}
+                                    id="username"
+                                    type="text"
+                                    value={username}
                                     onChange={(e) =>
-                                        setEmail(e.target.value)
+                                        setUsername(e.target.value)
                                     }
-                                    placeholder="Enter your email address"
+                                    placeholder="Enter your username"
                                     disabled={loading}
-                                    autoComplete="email"
+                                    autoComplete="username"
+                                    autoCapitalize="none"
+                                    spellCheck={false}
                                     className="input"
                                 />
                             </div>
@@ -695,15 +712,7 @@ export default function LoginPage() {
                             </div>
                         </div>
 
-                        {/* Forgot Password */}
-                        <div className="forgot-row">
-                            <Link
-                                href="/forgot-password"
-                                className="forgot-link"
-                            >
-                                Forgot Password?
-                            </Link>
-                        </div>
+                        <div className="forgot-row" />
 
                         {/* Error */}
                         {errorMessage && (
@@ -744,16 +753,11 @@ export default function LoginPage() {
                         </button>
                     </form>
 
-                    {/* Register */}
+                    {/* Access info */}
                     <div className="register-row">
-                        Don't have an account?
-
-                        <Link
-                            href="/register"
-                            className="register-link"
-                        >
-                            Create Account
-                        </Link>
+                        Access is by invitation only.
+                        <br />
+                        Need access or forgot your password? Contact EXOR Medical Systems.
                     </div>
 
                     {/* Footer */}
