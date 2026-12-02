@@ -21,11 +21,12 @@ export const metadata: Metadata = {
     description: "EXOR Medical Systems Customer Price List",
     url: "https://exor-pricelist.vercel.app/",
     siteName: "EXOR Medical Systems",
+    // Link preview image (WhatsApp, Telegram, etc.): the EXOR "O" mark
     images: [
       {
-        url: "https://exor-pricelist.vercel.app/og-image.png",
-        width: 1200,
-        height: 630,
+        url: "https://exor-pricelist.vercel.app/share-icon.png",
+        width: 512,
+        height: 512,
         alt: "EXOR Medical Systems",
       },
     ],
@@ -33,10 +34,10 @@ export const metadata: Metadata = {
   },
 
   twitter: {
-    card: "summary_large_image",
+    card: "summary",
     title: "EXOR Price List",
     description: "EXOR Medical Systems Customer Price List",
-    images: ["https://exor-pricelist.vercel.app/og-image.png"],
+    images: ["https://exor-pricelist.vercel.app/share-icon.png"],
   },
 };
 
