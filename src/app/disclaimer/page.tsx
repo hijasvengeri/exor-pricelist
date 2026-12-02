@@ -13,8 +13,6 @@ import {
 
 type Lang = "en" | "ml";
 
-const LANG_STORAGE_KEY = "exor_disclaimer_lang";
-
 const CONTENT: Record<
     Lang,
     {
@@ -60,10 +58,6 @@ export default function DisclaimerPage() {
     const [lang, setLang] = useState<Lang>("en");
     const t = CONTENT[lang];
 
-    const changeLang = (next: Lang) => {
-        setLang(next);
-        window.localStorage.setItem(LANG_STORAGE_KEY, next);
-    };
 
     const [userId, setUserId] = useState<string | null>(null);
     const [agreed, setAgreed] = useState(false);
@@ -96,10 +90,6 @@ export default function DisclaimerPage() {
             if (hasAcceptedDisclaimer(session.user.id)) {
                 router.replace("/");
                 return;
-            }
-
-            if (window.localStorage.getItem(LANG_STORAGE_KEY) === "ml") {
-                setLang("ml");
             }
 
             setUserId(session.user.id);
@@ -217,23 +207,23 @@ export default function DisclaimerPage() {
                 .lang-switch {
                     display: flex;
                     width: fit-content;
-                    margin: 0 auto 16px;
-                    padding: 4px;
-                    gap: 4px;
-                    border-radius: 12px;
+                    margin: 18px auto 0;
+                    padding: 3px;
+                    gap: 2px;
+                    border-radius: 8px;
                     background: #f1f5f9;
                 }
 
                 .lang {
-                    min-width: 96px;
-                    height: 34px;
-                    padding: 0 16px;
+                    min-width: 40px;
+                    height: 24px;
+                    padding: 0 10px;
                     border: none;
-                    border-radius: 9px;
+                    border-radius: 6px;
                     background: transparent;
                     color: #64748b;
                     font-family: inherit;
-                    font-size: 13px;
+                    font-size: 11.5px;
                     font-weight: 600;
                     cursor: pointer;
                     transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
@@ -376,28 +366,6 @@ export default function DisclaimerPage() {
                             {t.heading}
                         </h1>
 
-                        <div className="lang-switch" role="group" aria-label="Language">
-                            <button
-                                type="button"
-                                className={lang === "en" ? "lang active" : "lang"}
-                                onClick={() => changeLang("en")}
-                                aria-pressed={lang === "en"}
-                                disabled={busy}
-                            >
-                                English
-                            </button>
-                            <button
-                                type="button"
-                                className={lang === "ml" ? "lang active" : "lang"}
-                                onClick={() => changeLang("ml")}
-                                aria-pressed={lang === "ml"}
-                                disabled={busy}
-                                lang="ml"
-                            >
-                                മലയാളം
-                            </button>
-                        </div>
-
                         <div className={lang === "ml" ? "body ml" : "body"} lang={lang}>
                             {t.paragraphs.map((text, i) => (
                                 <p key={i}>{text}</p>
@@ -430,6 +398,29 @@ export default function DisclaimerPage() {
                                 disabled={!agreed || busy}
                             >
                                 {busy ? t.wait : t.accept}
+                            </button>
+                        </div>
+
+                        <div className="lang-switch" role="group" aria-label="Language">
+                            <button
+                                type="button"
+                                className={lang === "en" ? "lang active" : "lang"}
+                                onClick={() => setLang("en")}
+                                aria-pressed={lang === "en"}
+                                aria-label="English"
+                                disabled={busy}
+                            >
+                                Eng
+                            </button>
+                            <button
+                                type="button"
+                                className={lang === "ml" ? "lang active" : "lang"}
+                                onClick={() => setLang("ml")}
+                                aria-pressed={lang === "ml"}
+                                aria-label="Malayalam"
+                                disabled={busy}
+                            >
+                                Mal
                             </button>
                         </div>
                     </div>
