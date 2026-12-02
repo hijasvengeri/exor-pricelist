@@ -11,8 +11,59 @@ import {
     markDisclaimerAccepted,
 } from "../../lib/disclaimer";
 
+type Lang = "en" | "ml";
+
+const LANG_STORAGE_KEY = "exor_disclaimer_lang";
+
+const CONTENT: Record<
+    Lang,
+    {
+        heading: string;
+        paragraphs: string[];
+        agree: string;
+        accept: string;
+        decline: string;
+        wait: string;
+    }
+> = {
+    en: {
+        heading: "DISCLAIMER",
+        paragraphs: [
+            "This price list is provided for reference purposes only and is the exclusive property of EXOR Medical Systems.",
+            "Prices are subject to change without prior notice and may fluctuate on a daily basis. However, updated rates may not always be reflected in this price list immediately. Therefore, all prices must be verified with EXOR Medical Systems before issuing any quotation, especially when offering reduced margins or special discounts.",
+            "This price list shall not be used as grounds for any disputes, arguments, or disagreements regarding price differences or rate changes. The rates confirmed by EXOR Medical Systems at the time of quotation shall be considered final.",
+            "Unauthorized reproduction, distribution, or sharing of this price list is strictly prohibited.",
+        ],
+        agree: "I have read and understood the above disclaimer and agree to its terms.",
+        accept: "I Accept",
+        decline: "Decline & Logout",
+        wait: "Please wait...",
+    },
+    ml: {
+        heading: "നിരാകരണം",
+        paragraphs: [
+            "ഈ വിലവിവരപ്പട്ടിക റഫറൻസ് ആവശ്യങ്ങൾക്കായി മാത്രം നൽകുന്നതാണ്. ഇത് EXOR Medical Systems-ന്റെ പൂർണ്ണ ഉടമസ്ഥതയിലുള്ളതാണ്.",
+            "മുൻകൂട്ടി അറിയിപ്പ് കൂടാതെ വിലകളിൽ മാറ്റം വരാം, കൂടാതെ ദിവസേന വ്യത്യാസപ്പെടാനും സാധ്യതയുണ്ട്. എന്നാൽ, പുതുക്കിയ നിരക്കുകൾ ഈ വിലവിവരപ്പട്ടികയിൽ ഉടനടി പ്രതിഫലിക്കണമെന്നില്ല. അതിനാൽ, ഏതൊരു ക്വട്ടേഷൻ നൽകുന്നതിന് മുമ്പും, പ്രത്യേകിച്ച് കുറഞ്ഞ മാർജിനോ പ്രത്യേക ഡിസ്കൗണ്ടുകളോ നൽകുമ്പോൾ, എല്ലാ വിലകളും EXOR Medical Systems-മായി സ്ഥിരീകരിക്കേണ്ടതാണ്.",
+            "വിലവ്യത്യാസങ്ങളെക്കുറിച്ചോ നിരക്ക് മാറ്റങ്ങളെക്കുറിച്ചോ ഉള്ള യാതൊരു തർക്കങ്ങൾക്കോ വാദങ്ങൾക്കോ അഭിപ്രായവ്യത്യാസങ്ങൾക്കോ ഈ വിലവിവരപ്പട്ടിക അടിസ്ഥാനമായി ഉപയോഗിക്കാൻ പാടില്ല. ക്വട്ടേഷൻ നൽകുന്ന സമയത്ത് EXOR Medical Systems സ്ഥിരീകരിക്കുന്ന നിരക്കുകളായിരിക്കും അന്തിമം.",
+            "അനുമതിയില്ലാതെ ഈ വിലവിവരപ്പട്ടിക പകർത്തുന്നതും വിതരണം ചെയ്യുന്നതും മറ്റുള്ളവരുമായി പങ്കുവെക്കുന്നതും കർശനമായി നിരോധിച്ചിരിക്കുന്നു.",
+        ],
+        agree: "മുകളിലുള്ള നിരാകരണം ഞാൻ വായിച്ച് മനസ്സിലാക്കിയിരിക്കുന്നു, അതിലെ വ്യവസ്ഥകൾ ഞാൻ അംഗീകരിക്കുന്നു.",
+        accept: "ഞാൻ അംഗീകരിക്കുന്നു",
+        decline: "നിരസിച്ച് ലോഗൗട്ട് ചെയ്യുക",
+        wait: "ദയവായി കാത്തിരിക്കുക...",
+    },
+};
+
 export default function DisclaimerPage() {
     const router = useRouter();
+
+    const [lang, setLang] = useState<Lang>("en");
+    const t = CONTENT[lang];
+
+    const changeLang = (next: Lang) => {
+        setLang(next);
+        window.localStorage.setItem(LANG_STORAGE_KEY, next);
+    };
 
     const [userId, setUserId] = useState<string | null>(null);
     const [agreed, setAgreed] = useState(false);
@@ -47,6 +98,10 @@ export default function DisclaimerPage() {
                 return;
             }
 
+            if (window.localStorage.getItem(LANG_STORAGE_KEY) === "ml") {
+                setLang("ml");
+            }
+
             setUserId(session.user.id);
         };
 
@@ -61,6 +116,9 @@ export default function DisclaimerPage() {
 
         await logCustomerActivity({
             actionType: "DISCLAIMER_ACCEPTED",
+            details: {
+                language: lang === "ml" ? "malayalam" : "english",
+            },
         });
 
         router.replace("/");
@@ -164,6 +222,51 @@ export default function DisclaimerPage() {
                     margin-bottom: 0;
                 }
 
+                .lang-switch {
+                    display: flex;
+                    width: fit-content;
+                    margin: 0 auto 16px;
+                    padding: 4px;
+                    gap: 4px;
+                    border-radius: 12px;
+                    background: #f1f5f9;
+                }
+
+                .lang {
+                    min-width: 96px;
+                    height: 34px;
+                    padding: 0 16px;
+                    border: none;
+                    border-radius: 9px;
+                    background: transparent;
+                    color: #64748b;
+                    font-family: inherit;
+                    font-size: 13px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+                }
+
+                .lang:hover:not(.active):not(:disabled) {
+                    color: #0f172a;
+                }
+
+                .lang.active {
+                    background: #ffffff;
+                    color: #1d4ed8;
+                    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+                }
+
+                .ml {
+                    font-family: "Noto Sans Malayalam", "Manjari", "Kartika", Inter, sans-serif;
+                    line-height: 1.85;
+                }
+
+                .heading-ml {
+                    letter-spacing: 0;
+                    line-height: 1.4;
+                }
+
                 .agree {
                     display: flex;
                     align-items: flex-start;
@@ -265,7 +368,7 @@ export default function DisclaimerPage() {
                             <span>Customer Portal</span>
                         </p>
 
-                        <h1 className="heading">
+                        <h1 className={lang === "ml" ? "heading ml heading-ml" : "heading"} lang={lang}>
                             <svg
                                 viewBox="0 0 24 24"
                                 fill="none"
@@ -278,42 +381,45 @@ export default function DisclaimerPage() {
                                 <path d="M12 9v4" />
                                 <path d="M12 17h.01" />
                             </svg>
-                            DISCLAIMER
+                            {t.heading}
                         </h1>
 
-                        <div className="body">
-                            <p>
-                                This price list is provided for reference purposes only and is
-                                the exclusive property of EXOR Medical Systems.
-                            </p>
-                            <p>
-                                Prices are subject to change without prior notice and may
-                                fluctuate on a daily basis. However, updated rates may not always
-                                be reflected in this price list immediately. Therefore, all prices
-                                must be verified with EXOR Medical Systems before issuing any
-                                quotation, especially when offering reduced margins or special
-                                discounts.
-                            </p>
-                            <p>
-                                This price list shall not be used as grounds for any disputes,
-                                arguments, or disagreements regarding price differences or rate
-                                changes. The rates confirmed by EXOR Medical Systems at the time of
-                                quotation shall be considered final.
-                            </p>
-                            <p>
-                                Unauthorized reproduction, distribution, or sharing of this price
-                                list is strictly prohibited.
-                            </p>
+                        <div className="lang-switch" role="group" aria-label="Language">
+                            <button
+                                type="button"
+                                className={lang === "en" ? "lang active" : "lang"}
+                                onClick={() => changeLang("en")}
+                                aria-pressed={lang === "en"}
+                                disabled={busy}
+                            >
+                                English
+                            </button>
+                            <button
+                                type="button"
+                                className={lang === "ml" ? "lang active" : "lang"}
+                                onClick={() => changeLang("ml")}
+                                aria-pressed={lang === "ml"}
+                                disabled={busy}
+                                lang="ml"
+                            >
+                                മലയാളം
+                            </button>
                         </div>
 
-                        <label className="agree">
+                        <div className={lang === "ml" ? "body ml" : "body"} lang={lang}>
+                            {t.paragraphs.map((text, i) => (
+                                <p key={i}>{text}</p>
+                            ))}
+                        </div>
+
+                        <label className={lang === "ml" ? "agree ml" : "agree"} lang={lang}>
                             <input
                                 type="checkbox"
                                 checked={agreed}
                                 onChange={(e) => setAgreed(e.target.checked)}
                                 disabled={busy}
                             />
-                            I have read and understood the above disclaimer and agree to its terms.
+                            {t.agree}
                         </label>
 
                         <div className="actions">
@@ -323,7 +429,7 @@ export default function DisclaimerPage() {
                                 onClick={handleDecline}
                                 disabled={busy}
                             >
-                                Decline &amp; Logout
+                                {t.decline}
                             </button>
                             <button
                                 type="button"
@@ -331,7 +437,7 @@ export default function DisclaimerPage() {
                                 onClick={handleAccept}
                                 disabled={!agreed || busy}
                             >
-                                {busy ? "Please wait..." : "I Accept"}
+                                {busy ? t.wait : t.accept}
                             </button>
                         </div>
                     </div>
