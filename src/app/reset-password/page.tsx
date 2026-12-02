@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../../lib/supabaseClient";
+import BrandLogo from "../../components/BrandLogo";
 
 export default function ResetPasswordPage() {
     const router = useRouter();
@@ -148,15 +149,9 @@ export default function ResetPasswordPage() {
 
                 {/* Brand */}
                 <div className="brand-section">
-                    <div className="brand-logo">
-                        EX
-                    </div>
+                    <BrandLogo height={42} />
 
-                    <div className="brand-name">
-                        EXOR Medical Systems
-                    </div>
-
-                    <div className="brand-portal">
+                    <div className="brand-portal" style={{ marginTop: 8 }}>
                         Customer Portal
                     </div>
                 </div>

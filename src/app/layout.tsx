@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "EXOR Price List",
+  title: "Exor Price List",
   description: "EXOR Medical Systems Customer Price List",
 
   openGraph: {

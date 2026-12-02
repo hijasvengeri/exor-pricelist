@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 import { resolveAccess } from "../../lib/customerAccess";
-import { logCustomerActivity } from "../../lib/customerActivity";
+import BrandLogo from "../../components/BrandLogo";
 import {
     clearDisclaimerAcceptance,
     hasAcceptedDisclaimer,
@@ -29,9 +29,9 @@ const CONTENT: Record<
     en: {
         heading: "DISCLAIMER",
         paragraphs: [
-            "This price list is provided for reference purposes only and is the exclusive property of EXOR Medical Systems.",
-            "Prices are subject to change without prior notice and may fluctuate on a daily basis. However, updated rates may not always be reflected in this price list immediately. Therefore, all prices must be verified with EXOR Medical Systems before issuing any quotation, especially when offering reduced margins or special discounts.",
-            "This price list shall not be used as grounds for any disputes, arguments, or disagreements regarding price differences or rate changes. The rates confirmed by EXOR Medical Systems at the time of quotation shall be considered final.",
+            "This price list is provided for reference purposes only and is the exclusive property of Exor Medical Systems.",
+            "Prices are subject to change without prior notice and may fluctuate on a daily basis. However, updated rates may not always be reflected in this price list immediately. Therefore, all prices must be verified with Exor Medical Systems before issuing any quotation, especially when offering reduced margins or special discounts.",
+            "This price list shall not be used as grounds for any disputes, arguments, or disagreements regarding price differences or rate changes. The rates confirmed by Exor Medical Systems at the time of quotation shall be considered final.",
             "Unauthorized reproduction, distribution, or sharing of this price list is strictly prohibited.",
         ],
         agree: "I have read and understood the above disclaimer and agree to its terms.",
@@ -113,14 +113,6 @@ export default function DisclaimerPage() {
 
         setBusy(true);
         markDisclaimerAccepted(userId);
-
-        await logCustomerActivity({
-            actionType: "DISCLAIMER_ACCEPTED",
-            details: {
-                language: lang === "ml" ? "malayalam" : "english",
-            },
-        });
-
         router.replace("/");
     };
 
@@ -179,7 +171,7 @@ export default function DisclaimerPage() {
 
                 .brand span {
                     display: block;
-                    margin-top: 2px;
+                    margin-top: 8px;
                     font-size: 12px;
                     font-weight: 500;
                     color: #94a3b8;
@@ -363,10 +355,10 @@ export default function DisclaimerPage() {
                     <div className="loading">Loading...</div>
                 ) : (
                     <div className="card">
-                        <p className="brand">
-                            EXOR Medical Systems
+                        <div className="brand">
+                            <BrandLogo height={40} style={{ margin: "0 auto" }} />
                             <span>Customer Portal</span>
-                        </p>
+                        </div>
 
                         <h1 className={lang === "ml" ? "heading ml heading-ml" : "heading"} lang={lang}>
                             <svg

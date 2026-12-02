@@ -4,6 +4,7 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../lib/supabaseClient";
+import BrandLogo from "../../components/BrandLogo";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -822,15 +823,9 @@ if (!customer) {
 
           {/* Brand */}
           <div className="brand">
-            {/* <div className="brand-mark">
-              EX
-            </div> */}
+            <BrandLogo height={42} />
 
-            <p className="brand-name">
-              EXOR Medical Systems
-            </p>
-
-            <p className="brand-subtitle">
+            <p className="brand-subtitle" style={{ marginTop: 8 }}>
               Customer Portal
             </p>
           </div>

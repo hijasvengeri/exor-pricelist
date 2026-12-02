@@ -709,3 +709,43 @@
     padding: 1px 6px;
   }
 }
+
+
+/* ---------- Last updated ---------- */
+
+.heroSub {
+  flex-wrap: wrap;
+}
+
+.heroDivider {
+  color: #cbd5e1;
+}
+
+.lastUpdated {
+  color: #64748b;
+}
+
+.lastUpdated strong {
+  color: #0f172a;
+  font-weight: 650;
+}
+
+
+/* ---------- Logo in top bar ---------- */
+
+.brandDivider {
+  width: 1px;
+  height: 26px;
+  background: #e2e8f0;
+}
+
+@media (max-width: 768px) {
+  .topLogo {
+    height: 26px !important;
+  }
+
+  .brandDivider,
+  .brand .brandSub {
+    display: none;
+  }
+}

@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef, } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { resolveAccess } from "../lib/customerAccess";
+import BrandLogo from "../components/BrandLogo";
 import {
   clearDisclaimerAcceptance,
   hasAcceptedDisclaimer,
@@ -185,7 +186,7 @@ const columns = [
     dataIndex: "brand",
     key: "brand",
     align: "center" as const,
-    width: 80,
+    width: 130,
     fixed: "left" as const,
 
     render: (text: any) =>
@@ -276,7 +277,7 @@ const columns = [
     key: "warranty",
     align: "center" as const,
     render: (w: any) => w || "-",
-    width: 80,
+    width: 60,
   },
 
   {
@@ -419,6 +420,35 @@ export default function Home() {
 
   const [currentPage, setCurrentPage] = useState(1);
 
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+
+  // ===============================================
+  // FETCH LAST UPDATED (latest APPROVED price change)
+  // ===============================================
+
+  const fetchLastUpdated = useCallback(async () => {
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) return;
+
+      const res = await fetch("/api/pricelist/last-updated", {
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
+      if (!res.ok) return;
+
+      const json = await res.json();
+      setLastUpdated(json.lastUpdated ?? null);
+    } catch (error) {
+      console.error("Unable to load last updated time:", error);
+    }
+  }, []);
+
   // ===============================================
   // FETCH PRODUCTS
   // ===============================================
@@ -487,6 +517,7 @@ export default function Home() {
     }
 
     fetchProducts();
+    fetchLastUpdated();
 
     const channel = supabase
       .channel("realtime-products-customer-pricelist")
@@ -504,6 +535,7 @@ export default function Home() {
           );
 
           fetchProducts();
+          fetchLastUpdated();
         }
       )
       .subscribe();
@@ -511,7 +543,7 @@ export default function Home() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [fetchProducts, checkingAuth]);
+  }, [fetchProducts, fetchLastUpdated, checkingAuth]);
 
 
 
@@ -736,36 +768,60 @@ const handleLogout = async () => {
 
 
 
-  const handleSearch = async (value: string) => {
-    const cleanSearch = value.trim();
+  // Last search term written to the activity log (avoids duplicates)
+  const lastLoggedSearchRef = useRef("");
 
+  const logSearch = useCallback(
+    async (term: string) => {
+      const cleanSearch = term.trim();
+
+      if (cleanSearch.length < 2) return;
+      if (cleanSearch.toLowerCase() === lastLoggedSearchRef.current) return;
+
+      lastLoggedSearchRef.current = cleanSearch.toLowerCase();
+
+      const lower = cleanSearch.toLowerCase();
+      const matchingProducts = allProducts.filter(
+        (product) =>
+          (product.items &&
+            product.items.toLowerCase().includes(lower)) ||
+          (product.brand &&
+            product.brand.toLowerCase().includes(lower))
+      );
+
+      await logCustomerActivity({
+        actionType: "SEARCH",
+        details: {
+          search_term: cleanSearch,
+          results_count: matchingProducts.length,
+        },
+      });
+    },
+    [allProducts]
+  );
+
+  // Enter key / search button
+  const handleSearch = async (value: string) => {
     setSearchTerm(value);
     setCurrentPage(1);
+    await logSearch(value);
+  };
 
-    if (!cleanSearch) {
+  // Also record a search once the customer stops typing for 1.5 seconds
+  useEffect(() => {
+    const term = searchTerm.trim();
+
+    if (!term) {
+      lastLoggedSearchRef.current = "";
       return;
     }
 
-    const matchingProducts = allProducts.filter(
-      (product) =>
-        (product.items &&
-          product.items
-            .toLowerCase()
-            .includes(cleanSearch.toLowerCase())) ||
-        (product.brand &&
-          product.brand
-            .toLowerCase()
-            .includes(cleanSearch.toLowerCase()))
-    );
+    const timer = setTimeout(() => {
+      logSearch(term);
+    }, 1500);
 
-    await logCustomerActivity({
-      actionType: "SEARCH",
-      details: {
-        search_term: cleanSearch,
-        results_count: matchingProducts.length,
-      },
-    });
-  };
+    return () => clearTimeout(timer);
+  }, [searchTerm, logSearch]);
 
 
 
@@ -865,11 +921,9 @@ const handleLogout = async () => {
         <header className={styles.topBar}>
           <div className={styles.topBarInner}>
             <div className={styles.brand}>
-              <div className={styles.brandMark}>EX</div>
-              <div>
-                <div className={styles.brandName}>EXOR Medical Systems</div>
-                <div className={styles.brandSub}>Customer Price List</div>
-              </div>
+              <BrandLogo height={34} className={styles.topLogo} />
+              <div className={styles.brandDivider} />
+              <div className={styles.brandSub}>Customer Price List</div>
             </div>
 
             <div className={styles.userArea}>
@@ -903,6 +957,25 @@ const handleLogout = async () => {
               <p className={styles.heroSub}>
                 <span className={styles.liveDot} />
                 Live prices · {allProducts.length} products
+                {lastUpdated && (
+                  <>
+                    <span className={styles.heroDivider}>·</span>
+                    <span className={styles.lastUpdated}>
+                      Last updated:{" "}
+                      <strong>
+                        {new Date(lastUpdated).toLocaleString("en-IN", {
+                          timeZone: "Asia/Kolkata",
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                          hour12: true,
+                        })}
+                      </strong>
+                    </span>
+                  </>
+                )}
               </p>
             </div>
 

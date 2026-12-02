@@ -38,6 +38,26 @@ export async function requireAdmin(
 
     const accessToken = authHeader.substring("Bearer ".length);
 
+    const missing = [
+        !process.env.SUPABASE_SERVICE_ROLE_KEY && "SUPABASE_SERVICE_ROLE_KEY",
+        !process.env.ADMIN_EMAILS && "ADMIN_EMAILS",
+    ].filter(Boolean);
+
+    if (missing.length > 0) {
+        console.error(
+            `Admin check failed: missing environment variable(s): ${missing.join(", ")}`
+        );
+        return {
+            ok: false,
+            response: NextResponse.json(
+                {
+                    error: `Server is missing environment variable(s): ${missing.join(", ")}`,
+                },
+                { status: 500 }
+            ),
+        };
+    }
+
     const {
         data: { user },
         error,

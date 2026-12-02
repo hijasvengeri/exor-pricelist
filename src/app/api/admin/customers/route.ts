@@ -11,7 +11,9 @@ export async function GET(request: NextRequest) {
     const check = await requireAdmin(request);
     if (!check.ok) return check.response;
 
-    const { data, error } = await getSupabaseAdmin()
+    const admin = getSupabaseAdmin();
+
+    const { data, error } = await admin
         .from("approved_customers")
         .select("*")
         .order("created_at", { ascending: false });
@@ -21,7 +23,29 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ customers: data ?? [] });
+    // Last login per customer (from the activity log)
+    const lastLogin = new Map<string, string>();
+    const { data: logins, error: loginError } = await admin
+        .from("customer_activity_logs")
+        .select("user_id, created_at")
+        .eq("action_type", "LOGIN")
+        .order("created_at", { ascending: false })
+        .limit(5000);
+
+    if (loginError) {
+        console.error("Last login lookup error:", loginError);
+    }
+
+    for (const row of logins ?? []) {
+        if (!lastLogin.has(row.user_id)) lastLogin.set(row.user_id, row.created_at);
+    }
+
+    const customers = (data ?? []).map((c) => ({
+        ...c,
+        last_login_at: c.user_id ? lastLogin.get(c.user_id) ?? null : null,
+    }));
+
+    return NextResponse.json({ customers });
 }
 
 interface CreateCustomerBody {

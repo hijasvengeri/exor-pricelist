@@ -7,11 +7,16 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 import { logCustomerActivity } from "../../lib/customerActivity";
+import Link from "next/link";
+import BrandLogo from "../../components/BrandLogo";
 import { loginIdToEmail } from "../../lib/customerUsername";
 import { resolveAccess } from "../../lib/customerAccess";
 
 const INACTIVE_MESSAGE =
     "Your account is not active. Please contact EXOR Medical Systems.";
+
+const LOCKED_MESSAGE =
+    "Your account is not active yet. If you recently requested access, please wait for approval from EXOR Medical Systems.";
 
 export default function LoginPage() {
     const router = useRouter();
@@ -84,7 +89,7 @@ export default function LoginPage() {
                 console.error("Login error:", error);
 
                 if (error.message.toLowerCase().includes("banned")) {
-                    setErrorMessage(INACTIVE_MESSAGE);
+                    setErrorMessage(LOCKED_MESSAGE);
                 } else {
                     setErrorMessage("Invalid username or password.");
                 }
@@ -275,7 +280,7 @@ export default function LoginPage() {
         }
 
         .brand-subtitle {
-          margin: 3px 0 0;
+          margin: 10px 0 0;
           color: #94a3b8;
           font-size: 12px;
           font-weight: 500;
@@ -481,6 +486,12 @@ export default function LoginPage() {
           animation: spin 0.8s linear infinite;
         }
 
+        .help-text {
+          margin-top: 8px;
+          font-size: 12px;
+          color: #94a3b8;
+        }
+
         .register-row {
           text-align: center;
           margin-top: 23px;
@@ -488,16 +499,70 @@ export default function LoginPage() {
           font-size: 13px;
         }
 
-        .register-link {
-          color: #2563eb;
-          font-weight: 700;
-          text-decoration: none;
-          margin-left: 3px;
+        .request-box {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 14px 16px;
+          border: 1px solid #bfdbfe;
+          border-radius: 14px;
+          background: linear-gradient(135deg, #eff6ff, #f0f9ff);
+          text-align: left;
         }
 
-        .register-link:hover {
-          color: #1d4ed8;
-          text-decoration: underline;
+        .request-text {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          min-width: 0;
+        }
+
+        .request-title {
+          color: #0f172a;
+          font-size: 13.5px;
+          font-weight: 700;
+        }
+
+        .request-sub {
+          color: #64748b;
+          font-size: 12px;
+          line-height: 1.35;
+        }
+
+        .request-box :global(.request-link) {
+          flex: 0 0 auto;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          height: 38px;
+          padding: 0 16px;
+          border-radius: 10px;
+          background: linear-gradient(135deg, #2563eb, #0ea5e9);
+          color: #ffffff;
+          font-size: 13px;
+          font-weight: 700;
+          text-decoration: none;
+          white-space: nowrap;
+          box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25);
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .request-box :global(.request-link:hover) {
+          transform: translateY(-1px);
+          box-shadow: 0 9px 22px rgba(37, 99, 235, 0.32);
+        }
+
+        @media (max-width: 400px) {
+          .request-box {
+            flex-direction: column;
+            align-items: stretch;
+            text-align: center;
+          }
+
+          .request-box :global(.request-link) {
+            justify-content: center;
+          }
         }
 
         .footer {
@@ -541,11 +606,7 @@ export default function LoginPage() {
 
                     {/* Brand */}
                     <div className="brand">
-                        {/* <div className="brand-mark">EX</div> */}
-
-                        <p className="brand-name">
-                            EXOR Medical Systems
-                        </p>
+                        <BrandLogo height={46} />
 
                         <p className="brand-subtitle">
                             Customer Portal
@@ -755,9 +816,24 @@ export default function LoginPage() {
 
                     {/* Access info */}
                     <div className="register-row">
-                        Access is by invitation only.
-                        <br />
-                        Need access or forgot your password? Contact EXOR Medical Systems.
+                        <div className="request-box">
+                            <div className="request-text">
+                                <span className="request-title">New customer?</span>
+                                <span className="request-sub">
+                                    Don&apos;t have a login yet? Request one here.
+                                </span>
+                            </div>
+                            <Link href="/request-access" className="request-link">
+                                Request Access
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M5 12h14" />
+                                    <path d="m13 6 6 6-6 6" />
+                                </svg>
+                            </Link>
+                        </div>
+                        <div className="help-text">
+                            Forgot your password? Contact EXOR Medical Systems.
+                        </div>
                     </div>
 
                     {/* Footer */}
