@@ -767,3 +767,136 @@
     display: none;
   }
 }
+
+
+/* =========================================================
+   MOBILE TABLE — fits the screen, no horizontal scroll
+   (class is only applied below the md breakpoint)
+   ========================================================= */
+
+.tableCard .mobileTable :global(.ant-table-thead > tr > th) {
+  white-space: normal;
+  letter-spacing: 0;
+  padding-left: 3px;
+  padding-right: 3px;
+  font-size: 9.5px;
+}
+
+.tableCard .mobileTable :global(.ant-table-tbody > tr > td) {
+  padding-left: 3px;
+  padding-right: 3px;
+  vertical-align: top;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.mobileTable .mobileItemCell .itemName {
+  font-size: 11px;
+}
+
+.mobileTable .brandPill {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.mobileThumb {
+  width: 100%;
+  max-width: 40px;
+}
+
+.mobileThumb img {
+  width: 100% !important;
+  height: auto !important;
+  border-radius: 6px;
+}
+
+/* ---------- Tap-to-expand price card ---------- */
+
+.priceCard {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  padding: 4px 5px;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  background: #eff6ff;
+  font: inherit;
+  color: inherit;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.priceCard:active {
+  background: #dbeafe;
+}
+
+.priceCard:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+
+.priceCardLabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.3px;
+}
+
+.priceCardChevron {
+  font-size: 7px;
+  transition: transform 0.2s ease;
+}
+
+.priceCardOpen .priceCardChevron {
+  transform: rotate(180deg);
+}
+
+.priceCardValue {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1d4ed8;
+  font-variant-numeric: tabular-nums;
+}
+
+.priceCardOpen {
+  background: #ffffff;
+  border-color: #93c5fd;
+}
+
+.priceCardList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.priceCardRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.priceCardTier {
+  color: #64748b;
+  font-weight: 600;
+}
+
+/* Non-price detail (Warranty) inside the expanded price card */
+.priceCardExtra {
+  margin-top: 2px;
+  padding-top: 3px;
+  border-top: 1px dashed #e2e8f0;
+  text-align: right;
+}
