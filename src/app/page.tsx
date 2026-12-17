@@ -16,6 +16,7 @@ import {
   Pagination,
   Button,
   ConfigProvider,
+  Grid,
 } from "antd";
 import { LogoutOutlined, SearchOutlined } from "@ant-design/icons";
 import styles from "./pricelist.module.css";
@@ -305,6 +306,34 @@ const columns = [
   },
 ];
 
+// Mobile: pin only one compact column (SL No + Item + Brand combined)
+// so the price columns get most of the screen width.
+const mobileColumns = [
+  {
+    title: "Item",
+    dataIndex: "items",
+    key: "items_mobile",
+    fixed: "left" as const,
+    width: 110,
+    render: (text: any, record: any) => (
+      <div className={styles.mobileItemCell}>
+        {record.isGroupStart && (
+          <span className={styles.itemName}>
+            {record.sl_no ? `${record.sl_no}. ` : ""}
+            {text}
+          </span>
+        )}
+        {record.brand ? (
+          <span className={styles.brandPill}>{record.brand}</span>
+        ) : (
+          !record.isGroupStart && "-"
+        )}
+      </div>
+    ),
+  },
+  ...columns.slice(3),
+];
+
 // ===============================================
 // CUSTOM HOOK:
 // GROUP-AWARE PAGINATION
@@ -408,6 +437,8 @@ const useGroupAwarePagination = (
 
 export default function Home() {
   const router = useRouter();
+  const screens = Grid.useBreakpoint();
+  const isMobile = screens.md === false;
 
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [loggedInUser, setLoggedInUser] = useState<any>(null);
@@ -998,7 +1029,10 @@ const handleLogout = async () => {
             <div className={styles.tableWrapper}>
               <Table
                 className={styles.responsivePriceTable}
-                columns={columns}
+                columns={isMobile ? mobileColumns : columns}
+                rowClassName={(r: any) =>
+                  isMobile && r.isGroupStart ? styles.groupStart : ""
+                }
                 dataSource={tableData}
                 loading={loading}
                 rowKey="id"
